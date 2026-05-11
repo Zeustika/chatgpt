@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ChatGPT</title>
+  <link rel="icon" href="https://chatgpt.com/favicon.ico">
+  <script src="/live/socket.io/socket.io.js"></script>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #212121;
+      --sidebar-bg: #171717;
+      --surface: #2f2f2f;
+      --surface-hover: #3a3a3a;
+      --text: #ececec;
+      --text-secondary: #8e8ea0;
+      --border: rgba(255,255,255,0.08);
+      --accent: #10a37f;
+      --sidebar-width: 260px;
+      --font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    body { display: flex; -webkit-font-smoothing: antialiased; }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: var(--sidebar-width);
+      min-width: var(--sidebar-width);
+      background: var(--sidebar-bg);
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 200;
+    }
+
+    .sidebar-header {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-icon-btn {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none;
+      color: var(--text); cursor: pointer;
+      transition: background 0.15s;
+    }
+    .sidebar-icon-btn:hover { background: var(--surface); }
+    .sidebar-icon-btn svg { width: 20px; height: 20px; }
+
+    .sidebar-nav {
+      list-style: none;
+      padding: 0 8px;
+    }
+    .sidebar-nav li { margin-bottom: 2px; }
+    .sidebar-nav-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 9px 12px; border-radius: 10px;
+      font-size: 14px; color: var(--text);
+      cursor: pointer; transition: background 0.15s;
+      border: none; background: transparent;
+      width: 100%; text-align: left;
+      font-family: var(--font);
+    }
+    .sidebar-nav-item:hover { background: var(--surface); }
+    .sidebar-nav-item svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.85; }
+
+    .sidebar-section-label {
+      padding: 16px 16px 6px;
+      font-size: 12px; font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .sidebar-history {
+      list-style: none;
+      padding: 0 8px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .sidebar-history-item {
+      display: flex; align-items: center;
+      padding: 8px 12px; border-radius: 10px;
+      font-size: 13.5px; color: var(--text);
+      cursor: pointer; transition: background 0.15s;
+      border: none; background: transparent;
+      width: 100%; text-align: left;
+      font-family: var(--font);
+    }
+    .sidebar-history-item:hover { background: var(--surface); }
+    .sidebar-history-item span {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .sidebar-footer {
+      padding: 8px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .sidebar-footer-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 10px;
+      font-size: 14px; color: var(--text);
+      cursor: pointer; transition: background 0.15s;
+      border: none; background: transparent;
+      width: 100%; text-align: left;
+      font-family: var(--font);
+      margin-bottom: 2px;
+    }
+    .sidebar-footer-btn:hover { background: var(--surface); }
+    .sidebar-footer-btn svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.85; }
+
+    .sidebar-upgrade-box {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 0 4px 4px;
+    }
+    .sidebar-upgrade-box p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+    .sidebar-upgrade-box strong { color: var(--text); }
+    .btn-masuk {
+      width: 100%;
+      padding: 8px 0;
+      border-radius: 8px;
+      background: var(--text);
+      color: #1a1a1a;
+      font-size: 14px; font-weight: 600;
+      border: none; cursor: pointer;
+      font-family: var(--font);
+      transition: background 0.15s;
+      margin-bottom: 6px;
+    }
+    .btn-masuk:hover { background: #d4d4d4; }
+    .btn-daftar {
+      width: 100%;
+      padding: 8px 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px; font-weight: 500;
+      border: 1px solid rgba(255,255,255,0.15);
+      cursor: pointer;
+      font-family: var(--font);
+      transition: background 0.15s;
+    }
+    .btn-daftar:hover { background: var(--surface-hover); }
+
+    /* ── MAIN ── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+      margin-left: var(--sidebar-width);
+      transition: margin-left 0.25s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    /* ── HEADER ── */
+    .header {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .header-model {
+      position: absolute;
+      left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 16px; font-weight: 600;
+      color: var(--text);
+      cursor: pointer; border: none;
+      background: transparent;
+      font-family: var(--font);
+      transition: background 0.15s;
+      letter-spacing: -0.3px;
+    }
+    .header-model:hover { background: var(--surface); }
+    .header-model svg { opacity: 0.5; }
+
+    .header-right {
+      display: flex; align-items: center; gap: 10px;
+      margin-left: auto;
+    }
+
+    .btn-header-masuk {
+      padding: 6px 16px;
+      border-radius: 8px;
+      background: var(--text);
+      color: #1a1a1a;
+      font-size: 14px; font-weight: 600;
+      border: none; cursor: pointer;
+      font-family: var(--font);
+      transition: background 0.15s;
+    }
+    .btn-header-masuk:hover { background: #d4d4d4; }
+
+    .btn-header-daftar {
+      padding: 6px 16px;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px; font-weight: 500;
+      border: 1px solid rgba(255,255,255,0.15);
+      cursor: pointer;
+      font-family: var(--font);
+      transition: background 0.15s;
+    }
+    .btn-header-daftar:hover { background: var(--surface); }
+
+    /* ── THREAD ── */
+    .thread-container {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      scroll-behavior: smooth;
+    }
+
+    .thread-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      max-width: 48rem;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* ── WELCOME ── */
+    .welcome-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 16px 24px;
+      text-align: center;
+    }
+
+    .welcome-headline {
+      font-size: 28px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 28px;
+      letter-spacing: -0.3px;
+    }
+
+    .suggestion-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: 580px;
+    }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 16px;
+      border-radius: 100px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      background: transparent;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--font);
+    }
+    .chip:hover {
+      background: var(--surface);
+      color: var(--text);
+      border-color: rgba(255,255,255,0.15);
+    }
+    .chip svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    /* ── MESSAGES ── */
+    .messages-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 0 80px;
+    }
+
+    .message-row {
+      display: flex;
+      justify-content: center;
+      padding: 2px 0;
+      animation: fadeUp 0.2s ease;
+    }
+
+    .message-inner {
+      width: 100%;
+      max-width: 48rem;
+      display: flex;
+      padding: 0;
+    }
+
+    /* User bubble */
+    .msg-user { justify-content: flex-end; padding: 4px 0; }
+    .msg-user .bubble {
+      background: var(--surface);
+      padding: 10px 16px;
+      border-radius: 20px;
+      border-bottom-right-radius: 5px;
+      max-width: 70%;
+      font-size: 15px;
+      line-height: 1.55;
+      word-break: break-word;
+    }
+
+    /* Admin / GPT message */
+    .msg-gpt { align-items: flex-start; gap: 14px; padding: 8px 0; }
+    .msg-gpt .gpt-icon {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      overflow: hidden;
+      flex-shrink: 0;
+      margin-top: 2px;
+      background: white;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .msg-gpt .gpt-icon img {
+      width: 18px; height: 18px;
+      object-fit: contain;
+    }
+    .msg-gpt .gpt-content {
+      font-size: 15px;
+      line-height: 1.7;
+      word-break: break-word;
+      padding-top: 2px;
+      flex: 1;
+    }
+
+    /* ── TYPING DOT (ChatGPT style) ── */
+    .typing-row {
+      display: flex; justify-content: center;
+      padding: 2px 0;
+      animation: fadeUp 0.2s ease;
+    }
+    .typing-inner {
+      width: 100%; max-width: 48rem;
+      display: flex; align-items: flex-start;
+      gap: 14px; padding: 8px 0;
+    }
+    .typing-icon {
+      width: 28px; height: 28px;
+      border-radius: 50%; overflow: hidden;
+      background: white;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 2px;
+    }
+    .typing-icon img { width: 18px; height: 18px; object-fit: contain; }
+
+    .gpt-thinking {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #d9d9d9;
+      margin-top: 8px;
+      animation: gptPulse 1.5s ease-in-out infinite;
+    }
+    @keyframes gptPulse {
+      0%   { transform: scale(0.8); opacity: 0.4; }
+      50%  { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(0.8); opacity: 0.4; }
+    }
+
+    /* ── COMPOSER ── */
+    .composer-container {
+      position: sticky; bottom: 0; z-index: 10;
+      padding: 8px 16px 20px;
+      background: linear-gradient(to top, var(--bg) 60%, transparent);
+    }
+
+    .composer-wrap {
+      max-width: 48rem;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .composer {
+      background: var(--surface);
+      border-radius: 28px;
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.2s;
+    }
+    .composer:focus-within { border-color: rgba(255,255,255,0.2); }
+
+    .composer-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+    }
+
+    .composer-btn {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none;
+      color: var(--text-secondary); cursor: pointer;
+      transition: all 0.15s; flex-shrink: 0;
+    }
+    .composer-btn:hover { background: var(--surface-hover); color: var(--text); }
+
+    .chat-input {
+      flex: 1;
+      background: transparent; border: none; outline: none;
+      color: var(--text); font-family: var(--font);
+      font-size: 15px; line-height: 1.5;
+      resize: none; max-height: 200px;
+      overflow-y: auto; padding: 8px 0;
+    }
+    .chat-input::placeholder { color: var(--text-secondary); }
+
+    .send-btn {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      border: none;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0;
+      transition: all 0.15s;
+      color: var(--text); opacity: 0.35;
+    }
+    .send-btn.ready { opacity: 1; background: white; color: black; }
+    .send-btn.ready:hover { background: #e0e0e0; }
+
+    .composer-footer {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      text-align: center;
+      padding: 2px 4px 2px;
+    }
+    .composer-footer a { color: inherit; }
+
+    /* ── Animations ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .hidden { display: none !important; }
+
+    /* ── MOBILE SIDEBAR OVERLAY ── */
+    .sidebar-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 199;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s, visibility 0.25s;
+    }
+    .sidebar-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .menu-toggle-btn {
+      display: none;
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      align-items: center; justify-content: center;
+      background: transparent; border: none;
+      color: var(--text); cursor: pointer;
+      transition: background 0.15s;
+      margin-right: 8px;
+    }
+    .menu-toggle-btn:hover { background: var(--surface); }
+    .menu-toggle-btn svg { width: 20px; height: 20px; }
+
+    /* ════════════════════════════════════════════
+       RESPONSIVE BREAKPOINTS
+       ════════════════════════════════════════════ */
+
+    /* Tablet (≤1024px) */
+    @media (max-width: 1024px) {
+      .sidebar {
+        width: 240px;
+        min-width: 240px;
+      }
+      .main {
+        margin-left: 240px;
+      }
+    }
+
+    /* Small tablet / large phone (≤768px) */
+    @media (max-width: 768px) {
+      .sidebar {
+        transform: translateX(-100%);
+        width: 280px;
+        min-width: 280px;
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .main {
+        margin-left: 0;
+      }
+      .menu-toggle-btn {
+        display: flex;
+      }
+      .welcome-headline {
+        font-size: 24px;
+      }
+      .suggestion-chips {
+        gap: 6px;
+      }
+      .chip {
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+      .header-right {
+        gap: 6px;
+      }
+      .btn-header-masuk, .btn-header-daftar {
+        padding: 5px 12px;
+        font-size: 13px;
+      }
+      .msg-user .bubble {
+        max-width: 85%;
+        font-size: 14px;
+      }
+      .msg-gpt .gpt-content {
+        font-size: 14px;
+      }
+      .composer-container {
+        padding: 6px 12px 16px;
+      }
+      .composer-footer {
+        font-size: 10px;
+      }
+    }
+
+    /* Phone (≤480px) */
+    @media (max-width: 480px) {
+      .welcome-headline {
+        font-size: 20px;
+        margin-bottom: 20px;
+      }
+      .suggestion-chips {
+        gap: 6px;
+        max-width: 100%;
+      }
+      .chip {
+        padding: 8px 14px;
+        font-size: 12px;
+      }
+      .chip svg {
+        width: 14px; height: 14px;
+      }
+      .header {
+        height: 52px;
+        padding: 0 12px;
+      }
+      .header-model {
+        font-size: 14px;
+        padding: 5px 10px;
+      }
+      .btn-header-masuk, .btn-header-daftar {
+        padding: 5px 10px;
+        font-size: 12px;
+      }
+      .composer {
+        padding: 6px 10px;
+      }
+      .composer-top {
+        min-height: 40px;
+      }
+      .composer-btn {
+        width: 32px; height: 32px;
+      }
+      .send-btn {
+        width: 32px; height: 32px;
+      }
+      .chat-input {
+        font-size: 16px; /* prevent iOS zoom */
+      }
+      .msg-user .bubble {
+        max-width: 90%;
+        padding: 8px 12px;
+      }
+      .msg-gpt {
+        gap: 10px;
+      }
+      .msg-gpt .gpt-icon {
+        width: 24px; height: 24px;
+      }
+      .msg-gpt .gpt-icon img {
+        width: 15px; height: 15px;
+      }
+      .typing-icon {
+        width: 24px; height: 24px;
+      }
+      .typing-icon img {
+        width: 15px; height: 15px;
+      }
+      .thread-content {
+        padding: 0 12px;
+      }
+      .messages-area {
+        padding: 16px 0 70px;
+      }
+    }
+
+    /* Very small phone (≤360px) */
+    @media (max-width: 360px) {
+      .welcome-headline {
+        font-size: 18px;
+      }
+      .chip {
+        padding: 6px 10px;
+        font-size: 11px;
+      }
+      .header-right {
+        gap: 4px;
+      }
+      .btn-header-masuk, .btn-header-daftar {
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      .msg-user .bubble {
+        max-width: 95%;
+      }
+    }
+
+    /* Landscape phone */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .welcome-screen {
+        padding: 24px 16px 16px;
+      }
+      .welcome-headline {
+        font-size: 20px;
+        margin-bottom: 16px;
+      }
+      .composer-container {
+        padding: 4px 12px 8px;
+      }
+      .header {
+        height: 48px;
+      }
+    }
+  </style>
+<base target="_blank">
+</head>
+<body>
+
+<!-- ── SIDEBAR OVERLAY ── -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<!-- ── SIDEBAR ── -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <button class="sidebar-icon-btn" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+      </svg>
+    </button>
+    <button class="sidebar-icon-btn" onclick="newChat()" aria-label="Obrolan baru">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+      </svg>
+    </button>
+  </div>
+
+  <ul class="sidebar-nav">
+    <li>
+      <button class="sidebar-nav-item" onclick="newChat()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        Obrolan baru
+      </button>
+    </li>
+    <li>
+      <button class="sidebar-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        Cari obrolan
+      </button>
+    </li>
+    <li>
+      <button class="sidebar-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        Gambar
+      </button>
+    </li>
+    <li>
+      <button class="sidebar-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+        Aplikasi
+      </button>
+    </li>
+    <li>
+      <button class="sidebar-nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+        Riset dalam
+      </button>
+    </li>
+  </ul>
+
+  <div class="sidebar-section-label">Terkini</div>
+
+  <ul class="sidebar-history">
+    <li>
+      <button class="sidebar-history-item" onclick="fillInput('Tolong lacak nomor ini')">
+        <span>Tolong lacak nomor ini</span>
+      </button>
+    </li>
+  </ul>
+
+  <div class="sidebar-footer">
+    <button class="sidebar-footer-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 100 4h4a2 2 0 110 4H8"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="18"/></svg>
+      Lihat paket dan harga
+    </button>
+    <button class="sidebar-footer-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      Pengaturan
+    </button>
+    <button class="sidebar-footer-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Bantuan
+    </button>
+
+    <div class="sidebar-upgrade-box">
+      <p><strong>Dapatkan respons yang disesuaikan dengan Anda</strong></p>
+      <p>Masuk untuk mendapatkan jawaban didasarkan pada obrolan yang disimpan, serta membuat gambar dan mengunggah file.</p>
+      <button class="btn-masuk">Masuk</button>
+      <button class="btn-daftar">Daftar gratis</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ── MAIN ── -->
+<div class="main">
+  <!-- Header -->
+  <header class="header">
+    <button class="menu-toggle-btn" id="menuToggleBtn" onclick="toggleSidebar()" aria-label="Menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
+      </svg>
+    </button>
+    <div style="flex:1"></div>
+    <button class="header-model">
+      ChatGPT
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 9l6 6 6-6"/>
+      </svg>
+    </button>
+    <div class="header-right">
+      <button class="btn-header-masuk">Masuk</button>
+      <button class="btn-header-daftar">Daftar gratis</button>
+    </div>
+  </header>
+
+  <!-- Thread -->
+  <div class="thread-container" id="threadContainer">
+    <div class="thread-content">
+
+      <!-- Welcome Screen -->
+      <div class="welcome-screen" id="welcomeScreen">
+        <h1 class="welcome-headline">Hari ini ada agenda apa?</h1>
+        <div class="suggestion-chips">
+          <button class="chip" onclick="fillInput('Buatkan saya sebuah gambar')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            Buat gambar
+          </button>
+          <button class="chip" onclick="fillInput('Tulis atau edit teks untuk saya')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4z"/></svg>
+            Tulis atau edit
+          </button>
+          <button class="chip" onclick="fillInput('Cari informasi untuk saya')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+            Cari sesuatu
+          </button>
+          <button class="chip" onclick="fillInput('Bantu saya dengan kode')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Analisis kode
+          </button>
+        </div>
+      </div>
+
+      <!-- Messages Area -->
+      <div class="messages-area hidden" id="messagesArea"></div>
+
+    </div>
+  </div>
+
+  <!-- Composer -->
+  <div class="composer-container">
+    <div class="composer-wrap">
+      <div class="composer">
+        <div class="composer-top">
+          <button class="composer-btn" aria-label="Tambahkan file">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <textarea
+            class="chat-input"
+            id="chatInput"
+            placeholder="Tanyakan apa saja"
+            rows="1"
+          ></textarea>
+          <button class="composer-btn" aria-label="Suara">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+        <div class="composer-footer">
+          Dengan mengirim pesan ke ChatGPT berarti Anda menyetujui <a href="#">Persyaratan</a> dan telah membaca <a href="#">Kebijakan Privasi</a> kami. <a href="#">Preferensi Cookie</a>.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Session ID ──
+  let sessionId = localStorage.getItem('livechat_sid');
+  if (!sessionId) {
+    sessionId = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+    localStorage.setItem('livechat_sid', sessionId);
+  }
+  const shortId = sessionId.slice(-6).toUpperCase();
+
+  // ── Socket ──
+  const socket = io({
+    transports: ['polling', 'websocket'],
+    path: '/live/socket.io'
+  });
+
+  let typingEl = null;
+  let messagesStarted = false;
+
+  const GPT_ICON = `<div class="gpt-icon"><img src="https://chatgpt.com/favicon.ico" alt="ChatGPT" onerror="this.src='https://cdn.oaistatic.com/assets/favicon-o20kmmos.ico'"></div>`;
+
+  socket.on('connect', () => {
+    socket.emit('user:join', { sessionId, username: 'User #' + shortId });
+  });
+
+  socket.on('admin:message', ({ text }) => {
+    removeTyping();
+    appendMessage('admin', text);
+    scrollBottom();
+  });
+
+  socket.on('admin:typing', () => {
+    if (!typingEl) showTyping();
+    scrollBottom();
+  });
+
+  socket.on('admin:stop-typing', () => removeTyping());
+
+  // ── UI ──
+  const chatInput = document.getElementById('chatInput');
+  const sendBtn   = document.getElementById('sendBtn');
+  const threadContainer = document.getElementById('threadContainer');
+  const welcomeScreen   = document.getElementById('welcomeScreen');
+  const messagesArea    = document.getElementById('messagesArea');
+  const sidebar         = document.getElementById('sidebar');
+  const sidebarOverlay  = document.getElementById('sidebarOverlay');
+  const menuToggleBtn   = document.getElementById('menuToggleBtn');
+
+  chatInput.addEventListener('input', () => {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 200) + 'px';
+    sendBtn.className = 'send-btn' + (chatInput.value.trim() ? ' ready' : '');
+  });
+
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  // Sidebar toggle
+  function toggleSidebar() {
+    sidebar.classList.toggle('open');
+    sidebarOverlay.classList.toggle('active');
+  }
+
+  function closeSidebar() {
+    sidebar.classList.remove('open');
+    sidebarOverlay.classList.remove('active');
+  }
+
+  // Close sidebar on window resize to desktop
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 768) {
+      closeSidebar();
+    }
+  });
+
+  function newChat() {
+    welcomeScreen.classList.remove('hidden');
+    messagesArea.classList.add('hidden');
+    messagesArea.innerHTML = '';
+    messagesStarted = false;
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+    sendBtn.className = 'send-btn';
+    if (window.innerWidth <= 768) closeSidebar();
+  }
+
+  function fillInput(text) {
+    chatInput.value = text;
+    chatInput.dispatchEvent(new Event('input'));
+    chatInput.focus();
+  }
+
+  function sendMessage() {
+    const text = chatInput.value.trim();
+    if (!text) return;
+
+    if (!messagesStarted) {
+      welcomeScreen.classList.add('hidden');
+      messagesArea.classList.remove('hidden');
+      messagesStarted = true;
+    }
+
+    appendMessage('user', text);
+    socket.emit('user:message', { sessionId, text });
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+    sendBtn.className = 'send-btn';
+    scrollBottom();
+  }
+
+  function appendMessage(role, text) {
+    const row = document.createElement('div');
+    row.className = 'message-row';
+
+    if (role === 'user') {
+      row.innerHTML = `
+        <div class="message-inner msg-user">
+          <div class="bubble">${esc(text)}</div>
+        </div>`;
+    } else {
+      row.innerHTML = `
+        <div class="message-inner msg-gpt">
+          ${GPT_ICON}
+          <div class="gpt-content">${esc(text)}</div>
+        </div>`;
+    }
+
+    messagesArea.appendChild(row);
+  }
+
+  function showTyping() {
+    typingEl = document.createElement('div');
+    typingEl.className = 'typing-row';
+    typingEl.innerHTML = `
+      <div class="typing-inner">
+        <div class="typing-icon">
+          <img src="https://chatgpt.com/favicon.ico" alt="ChatGPT" width="18" height="18" style="object-fit:contain;" onerror="this.src='https://cdn.oaistatic.com/assets/favicon-o20kmmos.ico'">
+        </div>
+        <div class="gpt-thinking"></div>
+      </div>`;
+    messagesArea.appendChild(typingEl);
+  }
+
+  function removeTyping() {
+    if (typingEl) { typingEl.remove(); typingEl = null; }
+  }
+
+  function scrollBottom() {
+    threadContainer.scrollTop = threadContainer.scrollHeight;
+  }
+
+  function esc(t) {
+    return String(t)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+  }
+</script>
+</body>
+</html>

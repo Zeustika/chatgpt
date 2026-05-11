@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Live Support</title>
+  <!-- ✅ FIX: path benar sesuai server -->
+  <script src="/live/socket.io/socket.io.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:            #212121;
+      --sidebar-bg:    #171717;
+      --surface:       #2f2f2f;
+      --surface-hover: #383838;
+      --surface-active:#404040;
+      --text:          #ececec;
+      --text-muted:    #8e8ea0;
+      --border:        rgba(255,255,255,0.08);
+      --accent:        #10a37f;
+      --red:           #ef4444;
+      --font:          'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    }
+
+    html, body { height: 100%; overflow: hidden; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); display: flex; }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 280px; min-width: 280px;
+      background: var(--sidebar-bg);
+      display: flex; flex-direction: column;
+      border-right: 1px solid var(--border);
+    }
+
+    .sidebar-header {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .sidebar-title {
+      font-size: 15px; font-weight: 600;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .admin-badge {
+      font-size: 10px; font-weight: 600; letter-spacing: 0.05em;
+      background: rgba(16,163,127,0.2); color: var(--accent);
+      padding: 2px 8px; border-radius: 20px;
+    }
+    .search-box {
+      background: var(--surface); border-radius: 10px;
+      padding: 8px 12px; display: flex; align-items: center; gap: 8px;
+      border: 1px solid var(--border);
+    }
+    .search-box input {
+      background: transparent; border: none; outline: none;
+      color: var(--text); font-family: var(--font); font-size: 13.5px;
+      width: 100%;
+    }
+    .search-box input::placeholder { color: var(--text-muted); }
+
+    .rooms-label {
+      padding: 12px 16px 6px;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .room-count {
+      background: var(--surface); color: var(--text-muted);
+      padding: 1px 7px; border-radius: 20px; font-size: 11px;
+    }
+
+    .rooms-list { flex: 1; overflow-y: auto; padding: 4px 8px 8px; }
+    .rooms-list::-webkit-scrollbar { width: 4px; }
+    .rooms-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
+
+    /* Room item */
+    .room-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 10px; border-radius: 10px; cursor: pointer;
+      margin-bottom: 2px; transition: background 0.15s;
+      position: relative;
+    }
+    .room-item:hover { background: var(--surface-hover); }
+    .room-item.active { background: var(--surface-active); }
+    .room-item.unread { background: rgba(16,163,127,0.07); }
+
+    .room-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; flex-shrink: 0;
+      color: white; position: relative;
+    }
+    .online-ring {
+      position: absolute; bottom: -1px; right: -1px;
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #555; border: 2px solid var(--sidebar-bg);
+      transition: background 0.3s;
+    }
+    .online-ring.live { background: var(--accent); }
+
+    .room-info { flex: 1; min-width: 0; }
+    .room-name { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .room-preview {
+      font-size: 12.5px; color: var(--text-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .unread-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .empty-rooms {
+      text-align: center; padding: 48px 20px;
+      color: var(--text-muted); font-size: 13.5px; line-height: 1.6;
+    }
+    .empty-rooms svg { margin-bottom: 12px; opacity: 0.3; }
+
+    /* Admin info at bottom */
+    .sidebar-bottom {
+      padding: 10px 8px;
+      border-top: 1px solid var(--border);
+    }
+    .admin-info {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 10px; border-radius: 10px;
+    }
+    .admin-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: #6366f1; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; color: white; flex-shrink: 0;
+    }
+    .admin-label { font-size: 13.5px; color: var(--text); }
+    .admin-sub { font-size: 12px; color: var(--text-muted); }
+
+    /* ── Main panel ── */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Header */
+    .chat-header {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+    }
+    .chat-header-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; color: white; flex-shrink: 0;
+    }
+    .chat-header-info { flex: 1; }
+    .chat-header-name { font-size: 15px; font-weight: 600; }
+    .chat-header-status { font-size: 12.5px; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+    .status-live { color: var(--accent); }
+
+    .chat-header-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 8px; background: transparent;
+      border: none; color: var(--text-muted); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s; opacity: 0.7;
+    }
+    .icon-btn:hover { background: var(--surface); opacity: 1; }
+
+    /* Empty state */
+    .empty-chat {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: var(--text-muted); text-align: center; padding: 40px;
+    }
+    .empty-chat svg { margin-bottom: 16px; opacity: 0.25; }
+    .empty-chat h2 { font-size: 20px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+    .empty-chat p { font-size: 14px; line-height: 1.6; }
+
+    /* Messages */
+    .messages-wrap { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+    .messages-wrap::-webkit-scrollbar { width: 5px; }
+    .messages-wrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
+
+    .messages-inner { flex: 1; display: flex; flex-direction: column; padding: 24px 0 8px; }
+
+    /* Date divider */
+    .date-divider {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 20px; color: var(--text-muted); font-size: 12px;
+      justify-content: center;
+    }
+    .date-divider::before, .date-divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+      max-width: 120px;
+    }
+
+    .msg-row { display: flex; justify-content: center; padding: 2px 20px; }
+    .msg-row-inner { width: 100%; max-width: 720px; }
+
+    /* User (customer) message */
+    .msg-customer { display: flex; align-items: flex-start; gap: 12px; padding: 6px 0; }
+    .customer-icon {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: white; flex-shrink: 0; margin-top: 1px;
+    }
+    .msg-customer .content-wrap { flex: 1; }
+    .msg-customer .sender-name { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 3px; }
+    .msg-customer .content { font-size: 15px; line-height: 1.65; color: var(--text); }
+
+    /* Admin reply */
+    .msg-admin-reply { display: flex; justify-content: flex-end; padding: 4px 0; }
+    .msg-admin-reply .bubble {
+      background: var(--surface); padding: 10px 16px;
+      border-radius: 20px; border-bottom-right-radius: 5px;
+      max-width: 75%; font-size: 15px; line-height: 1.55; word-break: break-word;
+    }
+    .msg-admin-reply .bubble-meta {
+      font-size: 11px; color: var(--text-muted); text-align: right; margin-top: 4px;
+    }
+
+    /* Timestamp */
+    .msg-time { font-size: 11px; color: var(--text-muted); padding: 0 4px; margin-top: 2px; }
+
+    /* Input area */
+    .input-zone {
+      padding: 12px 20px 20px; flex-shrink: 0;
+      display: flex; justify-content: center;
+    }
+    .input-wrap { width: 100%; max-width: 720px; }
+    .reply-label {
+      font-size: 12px; color: var(--text-muted); margin-bottom: 8px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .reply-to { color: var(--accent); font-weight: 500; }
+    .input-box {
+      background: var(--surface); border-radius: 16px;
+      padding: 12px 14px 12px 18px;
+      display: flex; align-items: flex-end; gap: 10px;
+      border: 1px solid var(--border); transition: border-color 0.2s;
+    }
+    .input-box:focus-within { border-color: rgba(255,255,255,0.2); }
+    .chat-input {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text); font-family: var(--font); font-size: 15px;
+      line-height: 1.5; resize: none; max-height: 200px; overflow-y: auto; padding: 0;
+    }
+    .chat-input::placeholder { color: var(--text-muted); }
+    .input-actions { display: flex; align-items: flex-end; gap: 6px; }
+    .send-btn {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: rgba(255,255,255,0.12); border: none;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; transition: background 0.15s, opacity 0.15s;
+      opacity: 0.3;
+    }
+    .send-btn.ready { opacity: 1; background: white; }
+    .send-btn.ready:hover { background: #e0e0e0; }
+
+    /* Notification toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 16px;
+      font-size: 13.5px; color: var(--text);
+      display: flex; align-items: center; gap: 10px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      transform: translateY(0); transition: opacity 0.3s, transform 0.3s;
+      z-index: 100; cursor: pointer;
+    }
+    .toast.hidden { opacity: 0; transform: translateY(10px); pointer-events: none; }
+    .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .msg-row { animation: fadeSlideUp 0.2s ease; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-title">
+      Live Support
+      <span class="admin-badge">ADMIN</span>
+    </div>
+    <div class="search-box">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.5; flex-shrink:0;"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input type="text" id="searchInput" placeholder="Search users..." oninput="filterRooms()">
+    </div>
+  </div>
+
+  <div class="rooms-label">
+    Active Rooms
+    <span class="room-count" id="roomCount">0</span>
+  </div>
+
+  <div class="rooms-list" id="roomsList">
+    <div class="empty-rooms">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      <div>Waiting for users<br>to connect...</div>
+    </div>
+  </div>
+
+  <div class="sidebar-bottom">
+    <div class="admin-info">
+      <div class="admin-avatar">A</div>
+      <div>
+        <div class="admin-label">Admin</div>
+        <div class="admin-sub" id="connStatus">Connecting...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Main panel -->
+<div class="main">
+
+  <!-- Empty state (no room selected) -->
+  <div class="empty-chat" id="emptyState">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+    <h2>Select a conversation</h2>
+    <p>Choose a user from the sidebar to<br>view and reply to their messages.</p>
+  </div>
+
+  <!-- Chat panel (shown when room selected) -->
+  <div id="chatPanel" class="hidden" style="flex:1; flex-direction:column; overflow:hidden;">
+
+    <!-- Chat header -->
+    <div class="chat-header">
+      <div class="chat-header-avatar" id="chatAvatar">?</div>
+      <div class="chat-header-info">
+        <div class="chat-header-name" id="chatName">—</div>
+        <div class="chat-header-status">
+          <span id="chatStatusDot">●</span>
+          <span id="chatStatusText">Offline</span>
+          &nbsp;·&nbsp; <span id="chatMsgCount">0 messages</span>
+        </div>
+      </div>
+      <div class="chat-header-actions">
+        <button class="icon-btn" title="Clear view" onclick="clearChatView()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="messages-wrap" id="messagesWrap">
+      <div class="messages-inner" id="messagesInner">
+        <div class="date-divider">Start of conversation</div>
+      </div>
+    </div>
+
+    <!-- Reply input -->
+    <div class="input-zone">
+      <div class="input-wrap">
+        <div class="reply-label">
+          Replying as Admin to <span class="reply-to" id="replyToLabel">—</span>
+        </div>
+        <div class="input-box">
+          <textarea
+            class="chat-input"
+            id="replyInput"
+            placeholder="Type your reply..."
+            rows="1"
+          ></textarea>
+          <div class="input-actions">
+            <button class="send-btn" id="sendBtn" onclick="sendReply()" title="Send reply">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 19V5M5 12l7-7 7 7"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast hidden" id="toast" onclick="jumpToRoom()">
+  <div class="toast-dot"></div>
+  <div id="toastText">New message</div>
+</div>
+
+<script>
+  // ✅ FIX: tambahkan path: '/live/socket.io' agar cocok dengan server
+  const socket = io({
+    transports: ['polling', 'websocket'],
+    path: '/live/socket.io'
+  });
+
+  // State
+  let rooms = {};
+  let selectedSession = null;
+  let toastTimeout = null;
+  let pendingJumpSession = null;
+
+  // Colour palette for avatars
+  const COLORS = ['#10a37f','#6366f1','#f59e0b','#ef4444','#8b5cf6','#0ea5e9','#ec4899'];
+  function getColor(sessionId) {
+    let h = 0;
+    for (let c of sessionId) h = (h * 31 + c.charCodeAt(0)) & 0xffffffff;
+    return COLORS[Math.abs(h) % COLORS.length];
+  }
+  function initials(name) {
+    return name.replace('User #','').slice(0,2).toUpperCase();
+  }
+
+  // ── Socket events ──
+  socket.on('connect', () => {
+    socket.emit('admin:join');
+    document.getElementById('connStatus').textContent = 'Online';
+  });
+
+  socket.on('disconnect', () => {
+    document.getElementById('connStatus').textContent = 'Reconnecting...';
+  });
+
+  socket.on('rooms:list', (list) => {
+    rooms = {};
+    list.forEach(r => {
+      rooms[r.sessionId] = { username: r.username, messages: r.messages, active: r.active, unread: false };
+    });
+    renderRoomsList();
+  });
+
+  socket.on('room:update', ({ sessionId, username, messages, active }) => {
+    if (!rooms[sessionId]) {
+      rooms[sessionId] = { username, messages, active, unread: false };
+    } else {
+      rooms[sessionId].username = username;
+      rooms[sessionId].messages = messages;
+      rooms[sessionId].active = active;
+    }
+    renderRoomsList();
+    if (selectedSession === sessionId) updateChatHeader();
+  });
+
+  socket.on('room:message', ({ sessionId, message }) => {
+    if (!rooms[sessionId]) return;
+    const existing = rooms[sessionId].messages;
+    const isDup = existing.some(m => m.time === message.time && m.role === message.role && m.text === message.text);
+    if (!isDup) rooms[sessionId].messages.push(message);
+
+    if (selectedSession === sessionId) {
+      appendMessageEl(message);
+      scrollBottom();
+      updateChatHeader();
+    } else {
+      if (message.role === 'user') {
+        rooms[sessionId].unread = true;
+        showToast(rooms[sessionId].username, message.text, sessionId);
+      }
+    }
+    renderRoomsList();
+  });
+
+  socket.on('room:offline', ({ sessionId }) => {
+    if (rooms[sessionId]) {
+      rooms[sessionId].active = false;
+      renderRoomsList();
+      if (selectedSession === sessionId) updateChatHeader();
+    }
+  });
+
+  // ── Room list rendering ──
+  function renderRoomsList() {
+    const list = document.getElementById('roomsList');
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    const sessionIds = Object.keys(rooms);
+
+    document.getElementById('roomCount').textContent = sessionIds.length;
+
+    if (sessionIds.length === 0) {
+      list.innerHTML = `<div class="empty-rooms">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+        <div>Waiting for users<br>to connect...</div>
+      </div>`;
+      return;
+    }
+
+    const sorted = [...sessionIds].sort((a, b) => {
+      const ra = rooms[a], rb = rooms[b];
+      if (ra.active !== rb.active) return ra.active ? -1 : 1;
+      const ta = ra.messages.length ? ra.messages[ra.messages.length-1].time : 0;
+      const tb = rb.messages.length ? rb.messages[rb.messages.length-1].time : 0;
+      return tb - ta;
+    });
+
+    list.innerHTML = '';
+    sorted.forEach(sid => {
+      const r = rooms[sid];
+      if (query && !r.username.toLowerCase().includes(query)) return;
+
+      const lastMsg = r.messages.length ? r.messages[r.messages.length-1] : null;
+      const preview = lastMsg
+        ? (lastMsg.role === 'admin' ? 'You: ' : '') + lastMsg.text.slice(0, 40) + (lastMsg.text.length > 40 ? '…' : '')
+        : 'No messages yet';
+
+      const color = getColor(sid);
+      const item = document.createElement('div');
+      item.className = 'room-item' +
+        (sid === selectedSession ? ' active' : '') +
+        (r.unread ? ' unread' : '');
+      item.dataset.sid = sid;
+      item.onclick = () => selectRoom(sid);
+      item.innerHTML = `
+        <div class="room-avatar" style="background:${color}">
+          ${initials(r.username)}
+          <div class="online-ring${r.active ? ' live' : ''}"></div>
+        </div>
+        <div class="room-info">
+          <div class="room-name">${esc(r.username)}</div>
+          <div class="room-preview">${esc(preview)}</div>
+        </div>
+        ${r.unread ? '<div class="unread-dot"></div>' : ''}
+      `;
+      list.appendChild(item);
+    });
+  }
+
+  function filterRooms() { renderRoomsList(); }
+
+  // ── Select a room ──
+  function selectRoom(sessionId) {
+    selectedSession = sessionId;
+    if (rooms[sessionId]) rooms[sessionId].unread = false;
+
+    // ✅ FIX: hapus style="display:none" bawaan, pakai class toggling saja
+    document.getElementById('emptyState').classList.add('hidden');
+    const panel = document.getElementById('chatPanel');
+    panel.classList.remove('hidden');
+    panel.style.display = 'flex';
+
+    updateChatHeader();
+    renderChatMessages();
+    renderRoomsList();
+
+    document.getElementById('replyInput').focus();
+  }
+
+  function updateChatHeader() {
+    if (!selectedSession || !rooms[selectedSession]) return;
+    const r = rooms[selectedSession];
+    const color = getColor(selectedSession);
+
+    document.getElementById('chatAvatar').textContent = initials(r.username);
+    document.getElementById('chatAvatar').style.background = color;
+    document.getElementById('chatName').textContent = r.username;
+    document.getElementById('replyToLabel').textContent = r.username;
+
+    const statusDot = document.getElementById('chatStatusDot');
+    const statusText = document.getElementById('chatStatusText');
+    statusDot.style.color = r.active ? 'var(--accent)' : '#555';
+    statusText.textContent = r.active ? 'Online' : 'Offline';
+    document.getElementById('chatMsgCount').textContent = r.messages.length + ' message' + (r.messages.length !== 1 ? 's' : '');
+  }
+
+  function renderChatMessages() {
+    const inner = document.getElementById('messagesInner');
+    inner.innerHTML = '<div class="date-divider">Start of conversation</div>';
+
+    if (!selectedSession || !rooms[selectedSession]) return;
+    const msgs = rooms[selectedSession].messages;
+    msgs.forEach(m => appendMessageEl(m));
+    scrollBottom();
+  }
+
+  function appendMessageEl(msg) {
+    const inner = document.getElementById('messagesInner');
+    const row = document.createElement('div');
+    row.className = 'msg-row';
+
+    const timeStr = formatTime(msg.time);
+    const color = getColor(selectedSession);
+
+    if (msg.role === 'user') {
+      const username = rooms[selectedSession]?.username || 'User';
+      row.innerHTML = `
+        <div class="msg-row-inner">
+          <div class="msg-customer">
+            <div class="customer-icon" style="background:${color}">${initials(username)}</div>
+            <div class="content-wrap">
+              <div class="sender-name">${esc(username)} <span style="font-weight:400">${timeStr}</span></div>
+              <div class="content">${esc(msg.text)}</div>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      row.innerHTML = `
+        <div class="msg-row-inner">
+          <div class="msg-admin-reply">
+            <div>
+              <div class="bubble">${esc(msg.text)}</div>
+              <div class="bubble-meta">You · ${timeStr}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    inner.appendChild(row);
+  }
+
+  // ── Send reply ──
+  const replyInput = document.getElementById('replyInput');
+  const sendBtn = document.getElementById('sendBtn');
+  let typingTimer = null;
+
+  replyInput.addEventListener('input', () => {
+    replyInput.style.height = 'auto';
+    replyInput.style.height = Math.min(replyInput.scrollHeight, 200) + 'px';
+    sendBtn.className = 'send-btn' + (replyInput.value.trim() ? ' ready' : '');
+
+    if (selectedSession) {
+      socket.emit('admin:typing', { sessionId: selectedSession });
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        socket.emit('admin:stop-typing', { sessionId: selectedSession });
+      }, 1500);
+    }
+  });
+
+  replyInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(); }
+  });
+
+  function sendReply() {
+    if (!selectedSession) return;
+    const text = replyInput.value.trim();
+    if (!text) return;
+
+    socket.emit('admin:reply', { sessionId: selectedSession, text });
+    socket.emit('admin:stop-typing', { sessionId: selectedSession });
+    clearTimeout(typingTimer);
+
+    replyInput.value = '';
+    replyInput.style.height = 'auto';
+    sendBtn.className = 'send-btn';
+  }
+
+  function clearChatView() {
+    if (!selectedSession) return;
+    document.getElementById('messagesInner').innerHTML = '<div class="date-divider">View cleared · messages still stored on server</div>';
+  }
+
+  // ── Toast ──
+  function showToast(username, text, sessionId) {
+    pendingJumpSession = sessionId;
+    const preview = text.length > 50 ? text.slice(0, 50) + '…' : text;
+    document.getElementById('toastText').innerHTML = `<strong>${esc(username)}</strong>: ${esc(preview)}`;
+    const toast = document.getElementById('toast');
+    toast.classList.remove('hidden');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.add('hidden'), 5000);
+  }
+
+  function jumpToRoom() {
+    document.getElementById('toast').classList.add('hidden');
+    if (pendingJumpSession) selectRoom(pendingJumpSession);
+  }
+
+  // ── Helpers ──
+  function scrollBottom() {
+    const wrap = document.getElementById('messagesWrap');
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+
+  function formatTime(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function esc(t) {
+    if (typeof t !== 'string') return '';
+    return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+  }
+</script>
+</body>
+</html>
